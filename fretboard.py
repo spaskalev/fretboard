@@ -132,38 +132,38 @@ def print_intervals(note_input):
     print(" Missing ones:         " + " ".join(missing_names))
 
 def fret_header(count):
-    result = "    /"
+    result = "     /"
     for i in range(1, count-1):
-        result += "----+"
-    result += "----\\"
+        result += "-----+"
+    result += "-----\\"
     return result
 
 def fret_footer(count):
-    result = "    \\"
+    result = "     \\"
     for i in range(1, count-1):
-        result += "----+"
-    result += "----/"
+        result += "-----+"
+    result += "-----/"
     return result
 
 
 def fret_separator(count):
-    result = "    |"
+    result = "     |"
     for i in range(1, count-1):
-        result += "----+"
-    result += "----|"
+        result += "-----+"
+    result += "-----|"
     return result
 
 def fret_numbers(count):
-    result = "    |"
+    result = "     |"
     for i in range (1, count):
         if i <= 9:
-            result += f' {i}  |'
+            result += f' {i}   |'
         else:
-            result += f' {i} |'
+            result += f' {i}  |'
     return result
 
 def notes_per_string(note, count, use_flats=False):
-    result = " {} ".format(note)
+    result = " {}  ".format(note)
     cnotes = itertools.cycle(notes)
     while note != next(cnotes):
         pass
@@ -171,7 +171,7 @@ def notes_per_string(note, count, use_flats=False):
     for i in range(1, count):
         if use_flats and '#' in note:
             note = sharps_to_flats[note]
-        result += "| {} ".format(note)
+        result += "| {}  ".format(note)
         note = next(cnotes)
     result += "|"
     return result
@@ -189,15 +189,97 @@ def degrees_per_string(starting_note, note, count, mask):
         degree = next(cdegrees)
         if (1 << degrees.index(degree)) & mask:
             return degree
+        if degree.startswith('b'):
+            return degree
         return "  "
 
     degree = next(cdegrees) # no mask for open strings
-    result = " {} ".format(degree)
+    result = " {}  ".format(degree)
     for i in range(1, count):
         degree = masked()
-        result += "| {} ".format(degree)
+        result += "| {}  ".format(degree)
     result += "|"
     return result
+
+def root_positions(note, starting_note, count):
+    offset = note_distance((note, starting_note))
+    positions = []
+    fret = offset
+    while fret < count:
+        positions.append(fret)
+        fret += 12
+    return positions
+
+def chromatic_degree(starting_note, note, fret):
+    index = note_distance((starting_note, note))
+    return degrees[(index + fret) % 12]
+
+def condensed_root_view(input, count):
+    starting_note = input[0]
+    strings = input[::-1]  # full tuning, high to low
+
+    seen = set()
+    root_frets = []
+    for note in input:  # low to high
+        if note in seen:
+            continue
+        seen.add(note)
+        root_frets.append(root_positions(note, starting_note, count)[0])
+
+    print(" Root positions (condensed)")
+    for note in strings:
+        line = f"{note.strip():>5} |"
+        line += "|".join(f" {chromatic_degree(starting_note, note, fret)}  " for fret in root_frets)
+        line += "|"
+        print(line)
+
+def degree_at(starting_note, note, fret, mask):
+    index = note_distance((starting_note, note))
+    degree_index = (index + fret) % 12
+    degree = degrees[degree_index]
+    if (1 << degree_index) & mask:
+        return degree
+    if degree.startswith('b'):
+        return degree
+    return "  "
+
+def position_box(starting_note, string_notes, root_fret, mask, width):
+    rows = []
+    for note in string_notes:
+        cells = [degree_at(starting_note, note, root_fret + f, mask) for f in range(width)]
+        rows.append((note, cells))
+    return rows
+
+def render_position(title, rows):
+    width = len(rows[0][1])
+    keep = [c for c in range(width)
+            if any(cells[c] != "  " for _, cells in rows)]
+    print(" " + title)
+    for note, cells in rows:
+        line = f"{note.strip():>5} "
+        line += "|".join(f" {cells[c]}  " for c in keep)
+        line += "|"
+        print(line)
+
+def condensed_scale_view(input, count, key, mask):
+    starting_note = input[0]
+    strings = input[::-1]  # full tuning, high to low
+
+    root_notes = []
+    seen = set()
+    for note in strings:
+        if note in seen:
+            continue
+        seen.add(note)
+        root_notes.append(note)
+
+    print()
+    print(" " + key + " (condensed)")
+    for note in root_notes:
+        root_fret = root_positions(note, starting_note, count)[0]
+        rows = position_box(starting_note, strings, root_fret, mask, 5)
+        print()
+        render_position("root on {} string (fret {})".format(note.strip(), root_fret), rows)
 
 def to_note(candidate):
     candidate = candidate.upper()
@@ -224,6 +306,10 @@ def main():
             input.insert(0, to_note(c))
         except:
             pass
+
+    print()
+    condensed_root_view(input, count)
+    print()
 
     print(" All notes (sharps)")
     print(fret_header(count))
@@ -253,8 +339,9 @@ def main():
             print(degrees_per_string(starting_note, note, count, mask))
         print(fret_footer(count))
 
-    print()
+        #condensed_scale_view(input, count, key, mask)
 
+    print()
     print_intervals(input)
 
 if __name__ == "__main__":
