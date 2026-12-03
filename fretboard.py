@@ -229,7 +229,7 @@ def condensed_root_view(input, count):
     print(" Root positions (condensed)")
     for note in strings:
         line = f"{note.strip():>5}    |"
-        line += "|   |".join(f" {chromatic_degree(starting_note, note, fret)}  " for fret in root_frets)
+        line += "|    |".join(f" {chromatic_degree(starting_note, note, fret)} " for fret in root_frets)
         line += "|"
         print(line)
 
